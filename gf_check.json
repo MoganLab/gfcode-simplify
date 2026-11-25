@@ -1,0 +1,15 @@
+{
+  "goldfish_version": "18.11.64",
+  "rules": {
+    "unit-test": {
+      "enabled": true
+    },
+    "layer-order": {
+      "enabled": false
+    },
+    "max-file-lines": {
+      "enabled": true,
+      "limit": 450
+    }
+  }
+}

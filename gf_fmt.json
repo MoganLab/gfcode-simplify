@@ -1,0 +1,9 @@
+{
+  "scheme": {
+    "suffix": ["scm"],
+    "path": [
+      "gfcode/",
+      "tests/"
+    ]
+  }
+}

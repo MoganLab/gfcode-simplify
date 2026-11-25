@@ -1,0 +1,14 @@
+{
+  "package": {
+    "name": "gfcode-simplify",
+    "organization": "gfcode",
+    "version": "2026.11.25",
+    "description": "Simplify plugin for the pi coding agent (Goldfish Scheme)"
+  },
+  "domains": {
+    "simplify": {
+      "root": ".",
+      "mode": "r7rs"
+    }
+  }
+}
