@@ -6,8 +6,25 @@
     "description": "Simplify plugin for the pi coding agent (Goldfish Scheme)"
   },
   "domains": {
+    "host-code": {
+      "root": "..\/gfcode\/code\/",
+      "mode": "r7rs"
+    },
+    "host-agent": {
+      "root": "..\/gfcode\/agent\/",
+      "mode": "r7rs"
+    },
+    "host-ai": {
+      "root": "..\/gfcode\/ai\/",
+      "mode": "r7rs"
+    },
     "simplify": {
       "root": ".",
+      "depends-on": [
+        "host-code",
+        "host-agent",
+        "host-ai"
+      ],
       "mode": "r7rs"
     }
   }
