@@ -124,7 +124,7 @@
   (check (field 'ranges-available? file) => #f)
 ) ;let*
 
-;; 4. 显式文件列表：状态视为 modified，仍按 ref 抓取行范围
+;; 4. 显式文件列表：状态视为 modified，有差异时仍按 ref 抓取行范围
 (let* ((box (vector '()))
        (runner (make-runner (list (list "git diff --unified=0 --no-ext-diff HEAD -- a.ts" "@@ -1 +8 @@\n" #f)
                             ) ;list
@@ -139,6 +139,37 @@
   (check (field 'status (car files)) => "modified")
   (check (field 'ranges (car files)) => '(((start . 8) (end . 8))))
   (check (length (vector-ref box 0)) => 1)
+) ;let*
+
+;; 4b. 显式文件无差异（diff 成功但为空）：整文件纳入范围，
+;; 不误报“deletions only”；ranges 为 #f 且 ranges-available? 为 #t
+(let* ((box (vector '()))
+       (runner (make-runner (list (list "git diff --unified=0 --no-ext-diff HEAD -- a.ts" "" #f)
+                            ) ;list
+                 box
+               ) ;make-runner
+       ) ;runner
+       (res (pi-collect-simplify-files :runner runner :files '("a.ts")))
+       (file (car (cdr (assoc 'files res))))
+      ) ;
+  (check (field 'ranges file) => #f)
+  (check (field 'ranges-available? file) => #t)
+  (check (field 'status file) => "modified")
+) ;let*
+
+;; 4c. 非显式（diff 收集）的空差异仍保持“deletions only”语义
+(let* ((box (vector '()))
+       (runner (make-runner (list (list "git diff --name-status HEAD" "M\ta.ts\n" #f)
+                              (list "git diff --unified=0 --no-ext-diff HEAD -- a.ts" "" #f)
+                            ) ;list
+                 box
+               ) ;make-runner
+       ) ;runner
+       (res (pi-collect-simplify-files :runner runner))
+       (file (car (cdr (assoc 'files res))))
+      ) ;
+  (check (field 'ranges file) => '())
+  (check (field 'ranges-available? file) => #t)
 ) ;let*
 
 ;; 5. 超过上限时沿用 044 的提示

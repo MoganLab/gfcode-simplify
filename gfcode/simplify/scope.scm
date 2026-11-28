@@ -34,8 +34,14 @@
              (ranges (%field 'ranges file #f))
              (available? (%field 'ranges-available? file #f))
             ) ;
-        (cond ((string=? status "added")
+        (cond ((and (string=? status "added") (not ranges))
                (string-append "- " path " (added; entire file is in scope)")
+              ) ;
+              ;; 显式指定且无差异的文件：ranges 为 #f 但可用，整文件在范围内
+              ((and available? (not ranges))
+               (string-append "- " path " (" status
+                 "; no diff against ref — entire file is in scope)"
+               ) ;string-append
               ) ;
               ((not available?)
                (string-append "- " path " (" status

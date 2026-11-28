@@ -117,7 +117,8 @@
             "\n```"
           ) ;string-append
          ) ;
-         ((string=? status "added")
+         ((and available? (not ranges))
+          ;; added 文件，或显式指定且相对 ref 无差异：整文件在范围内
           (string-append header
             "\nEntire file is in scope.\n```\n"
             (%truncate content)

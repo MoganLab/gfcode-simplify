@@ -143,7 +143,18 @@
       ) ;catch
     ) ;define
 
-    (define (%range-record entry ref staged? runner timeout)
+    ;; 整文件纳入范围：added 文件，或显式指定且相对 ref 无任何差异
+    ;; 的文件（diff 为空 ≠ 只删了行，而是根本没变更，应审查全文）。
+    (define (%whole-file-record file-path status)
+      (list (cons 'path file-path)
+        (cons 'status status)
+        (cons 'ranges #f)
+        (cons 'ranges-available? #t)
+        (cons 'content (%read-content file-path))
+      ) ;list
+    ) ;define
+
+    (define (%range-record entry ref staged? explicit? runner timeout)
       (let* ((file-path (cdr (assoc 'path entry)))
              (status (cdr (assoc 'status entry)))
              (added? (string=? status "added"))
@@ -158,13 +169,17 @@
           (let* ((pair (%run-ranges runner (pi-diff-ranges-command ref staged? file-path) timeout)
                  ) ;pair
                  (ok? (not (cdr pair)))
+                 (ranges (and ok? (pi-parse-changed-ranges (car pair))))
                 ) ;
-            (list (cons 'path file-path)
-              (cons 'status status)
-              (cons 'ranges (and ok? (pi-parse-changed-ranges (car pair))))
-              (cons 'ranges-available? ok?)
-              (cons 'content (%read-content file-path))
-            ) ;list
+            (if (and explicit? ok? (null? ranges))
+              (%whole-file-record file-path status)
+              (list (cons 'path file-path)
+                (cons 'status status)
+                (cons 'ranges ranges)
+                (cons 'ranges-available? ok?)
+                (cons 'content (%read-content file-path))
+              ) ;list
+            ) ;if
           ) ;let*
         ) ;if
       ) ;let*
@@ -212,7 +227,15 @@
         (append collected
           (list
             (cons 'files
-              (map (lambda (entry) (%range-record entry range-ref range-staged? run timeout))
+              (map (lambda (entry)
+                     (%range-record entry
+                       range-ref
+                       range-staged?
+                       (equal? source "explicit")
+                       run
+                       timeout
+                     ) ;%range-record
+                   ) ;lambda
                 entries
               ) ;map
             ) ;cons
