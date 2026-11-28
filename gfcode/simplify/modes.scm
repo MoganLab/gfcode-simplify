@@ -131,7 +131,7 @@
     ) ;define
 
     (define (%run-apply parsed cfg mode files)
-      (let* ((prompt (pi-build-simplify-apply-prompt files))
+      (let* ((prompt (pi-build-simplify-prompt files))
              (vmode (%effective-mode parsed mode))
             ) ;
         (cond ((eq? vmode 'json)
