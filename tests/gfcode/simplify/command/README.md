@@ -21,7 +21,7 @@ gf doc pi-simplify-command
 ## 函数分类索引
 
 ### 参数解析
-- `pi-parse-simplify-args` - 解析命令参数（--staged / --ref=<v> / 文件路径）
+- `pi-parse-simplify-args` - 解析命令参数（--staged / --full / --ref=<v> / 文件路径）
 
 ### 命令 handler
 - `pi-simplify-command` - 收集变更并返回带工具的会话请求（或 no-files）

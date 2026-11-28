@@ -23,21 +23,28 @@
 
     ;; TS parseArgs：空白分词；--staged；--ref=<value>（仅 = 形式）；
     ;; 其余 token 一律视为文件路径（含未知 flag，不报错）。
+    ;; 本仓库扩展：--full 忽略 git 历史，显式文件整文件在范围内。
     (define (pi-parse-simplify-args text)
       (let loop
         ((tokens (if (string-null? (string-trim-both text)) '() (string-tokenize text)))
          (files '())
          (ref "HEAD")
          (staged #f)
+         (full #f)
         ) ;
         (if (null? tokens)
-          (list (cons 'files (reverse files)) (cons 'ref ref) (cons 'staged staged))
+          (list (cons 'files (reverse files))
+            (cons 'ref ref)
+            (cons 'staged staged)
+            (cons 'full full)
+          ) ;list
           (let ((token (car tokens)) (rest (cdr tokens)))
-            (cond ((string=? token "--staged") (loop rest files ref #t))
+            (cond ((string=? token "--staged") (loop rest files ref #t full))
+                  ((string=? token "--full") (loop rest files ref staged #t))
                   ((string-starts? token "--ref=")
-                   (loop rest files (substring token 6 (string-length token)) staged)
+                   (loop rest files (substring token 6 (string-length token)) staged full)
                   ) ;
-                  (else (loop rest (cons token files) ref staged))
+                  (else (loop rest (cons token files) ref staged full))
             ) ;cond
           ) ;let
         ) ;if
@@ -56,6 +63,7 @@
              (collected (collect
                           :ref    (cdr (assoc 'ref options))
                           :staged (cdr (assoc 'staged options))
+                          :full   (cdr (assoc 'full options))
                           :files  (and (pair? files-opt) files-opt)
                         ) ;collect
              ) ;collected

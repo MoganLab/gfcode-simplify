@@ -8,7 +8,7 @@
 ;; 参数
 ;; ----
 ;; opts : list?
-;; 关键字参数，支持 :ref :staged :files :runner :timeout。
+;; 关键字参数，支持 :ref :staged :full :files :runner :timeout。
 ;;
 ;; 返回值
 ;; ----
@@ -19,6 +19,8 @@
 ;; 显式文件全部标 modified；diff 成功但空 → ranges '()（deletions only）；
 ;; diff 失败 → ranges #f 且 ranges-available? #f；added 文件 ranges #f 且
 ;; ranges-available? #t（整文件在范围内）。
+;; :full #t 且有显式文件时（本仓库扩展）：全部标 full，不跑任何
+;; git 命令，source 为 "full"；无显式文件时退回常规 diff 收集。
 
 (import (liii check) (liii string) (gfcode simplify ranges))
 
@@ -228,6 +230,38 @@
     =>
     '(((start . 100) (end . 102)) ((start . 105) (end . 106)))
   ) ;check
+) ;let*
+
+;; 9. --full（本仓库扩展）：显式文件全部标 full，不跑任何 git 命令
+(let* ((box (vector '()))
+       (runner (make-runner '() box))
+       (res (pi-collect-simplify-files :runner runner :files '("a.ts" "b.ts") :full #t)
+       ) ;res
+       (files (cdr (assoc 'files res)))
+      ) ;
+  (check (field 'source res) => "full")
+  (check (cdr (assoc 'paths res)) => '("a.ts" "b.ts"))
+  (check (length files) => 2)
+  (check (field 'status (car files)) => "full")
+  (check (field 'ranges (car files)) => #f)
+  (check (field 'ranges-available? (car files)) => #t)
+  (check (field 'status (cadr files)) => "full")
+  (check (null? (vector-ref box 0)) => #t)
+) ;let*
+
+;; 9b. --full 无显式文件：退回常规 diff 收集（行为不变）
+(let* ((runner (make-runner (list (list "git diff --name-status HEAD" "M\ta.ts\n" #f)
+                              (list "git diff --unified=0 --no-ext-diff HEAD -- a.ts" "@@ -1 +3 @@\n" #f)
+                            ) ;list
+                 (vector '())
+               ) ;make-runner
+       ) ;runner
+       (res (pi-collect-simplify-files :runner runner :full #t))
+       (file (car (cdr (assoc 'files res))))
+      ) ;
+  (check (field 'source res) => "diff")
+  (check (field 'status file) => "modified")
+  (check (field 'ranges file) => '(((start . 3) (end . 3))))
 ) ;let*
 
 (check-report)

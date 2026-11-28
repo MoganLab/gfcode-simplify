@@ -42,6 +42,9 @@
   (check (extension-flag-def? (find-extension-flag api "--simplify")) => #t)
   ;; --apply 已删除（TS 中 simplify 本身即应用修改）
   (check (find-extension-flag api "--apply") => #f)
+  ;; --full（本仓库扩展）：布尔 flag，key 'full
+  (check (extension-flag-def? (find-extension-flag api "--full")) => #t)
+  (check (extension-flag-def-key (find-extension-flag api "--full")) => 'full)
   (check (extension-command-def? (find-extension-command api "/simplify")) => #t)
   (check (extension-command-def? (find-extension-command api "simplify")) => #t)
   (check (extension-flow-def? (find-extension-flow api 'simplify)) => #t)

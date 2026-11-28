@@ -20,6 +20,13 @@
       (register-flag! api
         (make-extension-flag-def "--simplify" "Simplify code" :key 'simplify)
       ) ;register-flag!
+      ;; --full：忽略 git 历史，整文件在范围内（需显式文件，本仓库扩展）
+      (register-flag! api
+        (make-extension-flag-def "--full"
+          "Simplify entire files regardless of git history (requires explicit file paths)"
+          :key 'full
+        ) ;make-extension-flag-def
+      ) ;register-flag!
 
       ;; 2. 注册 commands（双名兼容宿主查找，帮助展示已去重）
       (for-each (lambda (n)
@@ -42,6 +49,14 @@
                ) ;
             (when (and simplify code-review)
               (error 'pi-arg-error "--code-review and --simplify cannot be used together")
+            ) ;when
+            (when
+              (and simplify
+                (pi-args-ref parsed 'full)
+                (null? (append (pi-args-ref parsed 'file-args '()) (pi-args-ref parsed 'messages '()))
+                ) ;null?
+              ) ;and
+              (error 'pi-arg-error "--full requires explicit file paths")
             ) ;when
           ) ;let
         ) ;lambda

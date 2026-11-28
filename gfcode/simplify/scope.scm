@@ -37,6 +37,7 @@
         (cond ((string=? status "added")
                (string-append "- " path " (added; entire file is in scope)")
               ) ;
+              ((string=? status "full") (string-append "- " path " (full file in scope)"))
               ((not available?)
                (string-append "- " path " (" status
                  "; changed lines unavailable — inspect git diff before editing)"

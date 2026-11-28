@@ -8,7 +8,8 @@ simplify 即**应用修改**：收集最近变更的文件与行范围，交给�
 agent 在变更行内做保持行为的简化（消除冗余、改善命名、降低复杂度），
 逐文件修改、跑测试验证、输出总结。无只读建议模式。
 
-与 TS 的唯一行为差异：CLI 默认采用 verbose 实时事件输出（gfcode CLI 约定）。
+与 TS 的行为差异：CLI 默认采用 verbose 实时事件输出（gfcode CLI 约定）；
+新增 `--full` 选项（TS 无）：忽略 git 历史，整文件在简化范围内。
 
 ## 用法
 
@@ -19,6 +20,7 @@ gf pi --simplify                          # 简化所有未提交变更
 gf pi --simplify --staged                 # 只看已暂存变更
 gf pi --simplify --ref main               # 与指定 ref 比较（默认 HEAD）
 gf pi --simplify src/foo.ts src/bar.ts    # 指定文件
+gf pi --simplify --full src/foo.ts        # 整文件简化，不管 git 历史（需显式文件）
 gf pi --simplify --mode json              # JSON 事件流
 gf pi --simplify --mode text              # 静默，只出最终总结
 ```
@@ -34,10 +36,13 @@ gf pi --simplify --mode text              # 静默，只出最终总结
 /simplify --staged                        # 只看已暂存变更
 /simplify --ref=main                      # 与指定 ref 比较（仅 = 形式）
 /simplify src/foo.ts src/bar.ts           # 指定文件
+/simplify --full src/foo.ts               # 整文件简化，不管 git 历史（需显式文件）
 ```
 
 注入当前会话执行，agent 可读周边代码作上下文，但编辑严格限制在变更行
 范围内；新增文件整个在范围内。值得做但越界的简化会写进总结。
+`--full` 时不跑任何 git 命令，指定文件全部标 `(full file in scope)`，
+prompt 改用全文件措辞；未指定文件时 CLI 报错（TUI 退回常规 diff 收集）。
 
 ## 模块
 

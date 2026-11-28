@@ -84,7 +84,25 @@
       ) ;
   (pi-simplify-command "--staged --ref=main src/a.ts" '() collect)
   (let ((opts (vector-ref seen 0)))
-    (check (cdr (member :ref opts)) => '("main" :staged #t :files ("src/a.ts")))
+    (check (cdr (member :ref opts))
+      =>
+      '("main" :staged #t :full #f :files ("src/a.ts"))
+    ) ;check
+  ) ;let
+) ;let*
+
+;; 3b. --full 透传给收集函数（本仓库扩展）
+(let* ((seen (vector #f))
+       (collect
+         (lambda opts
+           (vector-set! seen 0 opts)
+           (list (cons 'paths '("src/a.ts")) (cons 'files sample-files) (cons 'message #f))
+         ) ;lambda
+       ) ;collect
+      ) ;
+  (pi-simplify-command "--full src/a.ts" '() collect)
+  (let ((opts (vector-ref seen 0)))
+    (check (cdr (member :full opts)) => '(#t :files ("src/a.ts")))
   ) ;let
 ) ;let*
 

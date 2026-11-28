@@ -83,4 +83,10 @@
 ) ;check
 (check (pi-build-scope-lines '()) => "")
 
+;; 7. --full（本仓库扩展）：整文件在范围内，不依赖 git 历史
+(check (pi-build-scope-lines (list (file "src/big.ts" "full" #f #t)))
+  =>
+  "- src/big.ts (full file in scope)"
+) ;check
+
 (check-report)

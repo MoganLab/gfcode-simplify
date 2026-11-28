@@ -15,6 +15,7 @@
 ;; string?
 ;; 提示词文本：四原则 + Scope 文件列表 + Process 5 步 + Do NOT 段。
 ;; 不嵌入任何代码内容（agent 用工具自行读取）。
+;; 含 --full 文件（status "full"，本仓库扩展）时改用全文件措辞。
 
 (import (liii check) (liii string) (gfcode simplify prompt))
 
@@ -126,5 +127,38 @@
   (check-true (string-contains? p "## Scope"))
   (check-true (string-contains? p "## Process"))
 ) ;let
+
+;; --full（本仓库扩展）：全文件措辞，不再声称 "recently changed"
+(let* ((files (list (file "src/big.ts" "full" #f #t)))
+       (p (pi-build-simplify-prompt files))
+      ) ;
+  (check-true (string-contains? p
+                "Review the following files and apply simplification improvements."
+              ) ;string-contains?
+  ) ;check-true
+  (check-false (string-contains? p "recently changed"))
+  (check-true (string-contains? p "- src/big.ts (full file in scope)"))
+  (check-true (string-contains? p "regardless of git history"))
+  (check-true (string-contains? p "staying within each file's listed scope"))
+  ;; 原则与 Process 骨架保留
+  (check-true (string-contains? p "**Preserve functionality**"))
+  (check-true (string-contains? p "**Maintain balance**"))
+  (check-true (string-contains? p "4. After all changes, run existing tests"))
+  (check-true (string-contains? p "Do NOT add new features"))
+  (check-false (string-contains? p "```"))
+) ;let*
+
+;; --full 与变更行文件混合：full 文件整文件，其余仍限变更行
+(let* ((files
+         (list (file "src/big.ts" "full" #f #t)
+           (file "src/foo.ts" "modified" '(((start . 2) (end . 3))) #t)
+         ) ;list
+       ) ;files
+       (p (pi-build-simplify-prompt files))
+      ) ;
+  (check-true (string-contains? p "- src/big.ts (full file in scope)"))
+  (check-true (string-contains? p "- src/foo.ts (modified; changed lines: 2-3)"))
+  (check-true (string-contains? p "only the\nlisted changed lines may be edited"))
+) ;let*
 
 (check-report)

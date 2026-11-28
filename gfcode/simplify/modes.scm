@@ -43,6 +43,7 @@
         (pi-collect-simplify-files
           :ref     (or (pi-args-ref parsed 'review-ref) "HEAD")
           :staged  (pi-args-ref parsed 'staged)
+          :full    (pi-args-ref parsed 'full)
           :files   (and (pair? file-args) file-args)
           :timeout (pi-resolve-timeout parsed cfg)
         ) ;pi-collect-simplify-files

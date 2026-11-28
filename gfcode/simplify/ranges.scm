@@ -11,6 +11,8 @@
 ;; - 无显式文件：git diff --name-status <--cached|ref>，空/失败则
 ;;   fallback HEAD~1（行范围 diff 同样用 HEAD~1、忽略 staged）
 ;; - 不读文件内容、不做文件数截断（长文件由 agent 用 read 工具按需分页读）
+;; - 本仓库扩展 :full：忽略 git 历史，显式文件全部标 full（整文件在范围
+;;   内，不跑任何 git 命令）；无显式文件时退回常规 diff 收集
 (define-library (gfcode simplify ranges)
   (import (scheme base)
     (scheme char)
@@ -140,19 +142,20 @@
       ) ;catch
     ) ;define
 
-    ;; added 文件不跑行范围 diff：整文件在范围内（ranges #f + available? #t）
-    (define (%added-record file-path)
+    ;; added / full 文件不跑行范围 diff：整文件在范围内（ranges #f + available? #t）
+    (define (%whole-file-record file-path status)
       (list (cons 'path file-path)
-        (cons 'status "added")
+        (cons 'status status)
         (cons 'ranges #f)
         (cons 'ranges-available? #t)
       ) ;list
     ) ;define
 
+    ;; full 文件（--full）复用同一记录形态：整文件在范围内，且不依赖 git
     (define (%range-record entry ref staged? runner timeout)
       (let* ((file-path (cdr (assoc 'path entry))) (status (cdr (assoc 'status entry))))
-        (if (string=? status "added")
-          (%added-record file-path)
+        (if (or (string=? status "added") (string=? status "full"))
+          (%whole-file-record file-path status)
           (let* ((pair (%run-ranges runner (pi-diff-ranges-command ref staged? file-path) timeout)
                  ) ;pair
                  (ok? (not (cdr pair)))
@@ -187,13 +190,14 @@
       ) ;let*
     ) ;define
 
-    (define (%explicit-entries files)
-      (map (lambda (p) (list (cons 'path p) (cons 'status "modified"))) files)
+    (define (%explicit-entries files status)
+      (map (lambda (p) (list (cons 'path p) (cons 'status status))) files)
     ) ;define
 
     (define (pi-collect-simplify-files . opts)
       (let* ((ref (pi-keyword-value :ref opts "HEAD"))
              (staged (pi-keyword-value :staged opts #f))
+             (full (pi-keyword-value :full opts #f))
              (files (pi-keyword-value :files opts #f))
              (timeout (pi-keyword-value :timeout opts 600))
              (run
@@ -206,10 +210,12 @@
                ) ;or
              ) ;run
              (explicit? (and (pair? files) (not (null? files))))
-             (collected (if explicit?
-                          (cons (%explicit-entries files) "explicit")
-                          (%collect-diff-entries run ref staged timeout)
-                        ) ;if
+             (full? (and explicit? full))
+             (collected
+               (cond (full? (cons (%explicit-entries files "full") "full"))
+                     (explicit? (cons (%explicit-entries files "modified") "explicit"))
+                     (else (%collect-diff-entries run ref staged timeout))
+               ) ;cond
              ) ;collected
              (entries (car collected))
              (source (cdr collected))
