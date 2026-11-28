@@ -14,6 +14,7 @@
     (liii pi code config query)
     (liii pi code modes output)
     (liii pi code modes flow)
+    (liii pi code modes verbose)
     (gfcode simplify ranges)
     (gfcode simplify prompt)
     (gfcode simplify parse)
@@ -97,32 +98,51 @@
       ) ;let
     ) ;define
 
+    ;; --simplify 默认 verbose：未显式 --mode 时用 verbose 实时
+    ;; 事件输出（与 code-review 默认行为一致）；显式 --mode text
+    ;; （宿主映射为 'print）仍走静默结果输出。
+    (define (%effective-mode parsed mode)
+      (if (eq? mode 'json)
+        'json
+        (if (or (pi-args-ref parsed 'mode) (pi-args-ref parsed 'print)) 'print 'verbose)
+      ) ;if
+    ) ;define
+
     (define (%run-read-only parsed cfg mode files)
-      (let* ((prompt (pi-build-simplify-prompt files)) (rcfg (%simplify-config cfg)))
-        (if (eq? mode 'json)
-          (run-session-flow (%simplify-parsed parsed)
-            rcfg
-            prompt
-            emit-json-event
-            (lambda _ 0)
-          ) ;run-session-flow
-          (run-session-flow (%simplify-parsed parsed)
-            rcfg
-            prompt
-            #f
-            %print-simplify-result
-          ) ;run-session-flow
-        ) ;if
+      (let* ((prompt (pi-build-simplify-prompt files))
+             (rcfg (%simplify-config cfg))
+             (sparsed (%simplify-parsed parsed))
+             (vmode (%effective-mode parsed mode))
+            ) ;
+        (cond ((eq? vmode 'json)
+               (run-session-flow sparsed rcfg prompt emit-json-event (lambda _ 0))
+              ) ;
+              ((eq? vmode 'verbose)
+               (run-session-flow sparsed
+                 rcfg
+                 prompt
+                 (make-verbose-emitter)
+                 %print-simplify-result
+               ) ;run-session-flow
+              ) ;
+              (else (run-session-flow sparsed rcfg prompt #f %print-simplify-result))
+        ) ;cond
       ) ;let*
     ) ;define
 
     (define (%run-apply parsed cfg mode files)
-      (let ((prompt (pi-build-simplify-apply-prompt files)))
-        (if (eq? mode 'json)
-          (run-session-flow parsed cfg prompt emit-json-event (lambda _ 0))
-          (run-session-flow parsed cfg prompt #f %print-apply-result)
-        ) ;if
-      ) ;let
+      (let* ((prompt (pi-build-simplify-apply-prompt files))
+             (vmode (%effective-mode parsed mode))
+            ) ;
+        (cond ((eq? vmode 'json)
+               (run-session-flow parsed cfg prompt emit-json-event (lambda _ 0))
+              ) ;
+              ((eq? vmode 'verbose)
+               (run-session-flow parsed cfg prompt (make-verbose-emitter) %print-apply-result)
+              ) ;
+              (else (run-session-flow parsed cfg prompt #f %print-apply-result))
+        ) ;cond
+      ) ;let*
     ) ;define
 
     (define (run-simplify-flow parsed cfg mode)
