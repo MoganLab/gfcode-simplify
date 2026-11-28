@@ -10,8 +10,8 @@
     (liii string)
     (liii list)
     (liii pi code cli args)
-    (liii pi agent tools)
-    (liii pi ai message)
+    (liii pi code cli args query)
+    (liii pi code config query)
     (liii pi code modes output)
     (liii pi code modes flow)
     (gfcode simplify ranges)
@@ -26,90 +26,26 @@
       "You are a code simplifier operating inside pi. You have no tools: do not call, request, or simulate tool calls. All relevant code excerpts are provided in the user message. Return only the JSON suggestions object requested there."
     ) ;define
 
+    ;; parsed / cfg 是宿主记录类型（pi-cli-args / pi-config），
+    ;; 必须用 pi-args-set / pi-cfg-set 修改，不能当 alist 做 cons/filter。
     (define (%simplify-parsed parsed)
       (if (pi-args-ref parsed 'system-prompt)
         parsed
-        (cons (cons 'system-prompt %simplify-system-prompt)
-          (filter
-            (lambda (pair) (not (and (pair? pair) (eq? (car pair) 'system-prompt))))
-            parsed
-          ) ;filter
-        ) ;cons
+        (pi-args-set parsed 'system-prompt %simplify-system-prompt)
       ) ;if
     ) ;define
 
     (define (%simplify-config cfg)
-      (cons (cons 'tools '())
-        (filter
-          (lambda (pair) (not (eq? (car pair) 'tools)))
-          cfg
-        ) ;filter
-      ) ;cons
+      (pi-cfg-set cfg 'tools '())
     ) ;define
 
-    (define (%normalize-blocks content)
-      (let ((items (cond ((vector? content) (vector->list content))
-                         ((list? content) content)
-                         (else '())
-                   ) ;cond
-            ) ;items
-           ) ;
-        (map (lambda (blk) (if (pi-block? blk) (pi-block->json blk) blk)) items)
-      ) ;let
-    ) ;define
-
-    (define (%message-alist msg)
-      (cond ((pi-message? msg) (pi-message->json msg))
-            ((pair? msg) msg)
-            (else #f)
-      ) ;cond
-    ) ;define
-
-    (define (%message-field key alt-key msg default)
-      (let ((alist (%message-alist msg)))
-        (if alist
-          (let ((pair (or (assoc key alist) (assoc alt-key alist))))
-            (if pair (cdr pair) default)
-          ) ;let
-          default
-        ) ;if
-      ) ;let
-    ) ;define
-
-    (define (%message-text msg)
-      (let ((alist (%message-alist msg)))
-        (if (not alist)
-          ""
-          (let* ((content (%field alist "content"))
-                 (normalized (cons (cons "content" (%normalize-blocks content)) alist))
-                ) ;
-            (extract-assistant-text normalized)
-          ) ;let*
-        ) ;if
-      ) ;let
-    ) ;define
-
-    (define (%last-assistant-text msgs)
-      (let loop
-        ((rest (reverse msgs)))
-        (cond ((null? rest) "")
-              (else
-                (let ((text (%message-text (car rest))))
-                  (if (string-null? (string-trim-both text)) (loop (cdr rest)) text)
-                ) ;let
-              ) ;else
-        ) ;cond
-      ) ;let
-    ) ;define
-
-    (define (%last-message msgs)
-      (and (pair? msgs) (car (reverse msgs)))
-    ) ;define
-
+    ;; 消息字段/文本提取直接用宿主 (liii pi code modes output) 的
+    ;; pi-message-field / pi-last-assistant-text / pi-last-message，
+    ;; 它们同时支持记录类型与 JSON alist 消息。
     (define (%request-failure res-msgs)
-      (let* ((last-msg (%last-message res-msgs))
-             (stop-reason (%message-field "stopReason" 'stopReason last-msg #f))
-             (err-msg (%message-field "errorMessage" 'errorMessage last-msg #f))
+      (let* ((last-msg (pi-last-message res-msgs))
+             (stop-reason (pi-message-field last-msg "stopReason" #f))
+             (err-msg (pi-message-field last-msg "errorMessage" #f))
             ) ;
         (cond
          ((or (equal? stop-reason "error") (equal? stop-reason "aborted"))
@@ -130,7 +66,8 @@
       (let ((failure (%request-failure res-msgs)))
         (if failure
           failure
-          (let ((suggestions (pi-parse-simplify-suggestions (%last-assistant-text res-msgs))))
+          (let ((suggestions (pi-parse-simplify-suggestions (pi-last-assistant-text res-msgs)))
+               ) ;
             (display (pi-format-simplify-suggestions suggestions))
             (newline)
             0
@@ -141,12 +78,16 @@
 
     (define (%print-apply-result res-msgs)
       (let ((failure (%request-failure res-msgs)))
-        (if failure failure (handle-print-result (%last-message res-msgs)))
+        (if failure failure (handle-print-result (pi-last-message res-msgs)))
       ) ;let
     ) ;define
 
     (define (%collect parsed cfg)
-      (let ((file-args (pi-args-ref parsed 'messages)))
+      ;; 裸路径进入 'messages，@file 进入 'file-args（宿主已剥掉 @）。
+      ;; 两者都作为显式文件列表，与 code-review 的约定一致。
+      (let ((file-args (append (pi-args-ref parsed 'file-args '()) (pi-args-ref parsed 'messages '()))
+            ) ;file-args
+           ) ;
         (pi-collect-simplify-files
           :ref     (or (pi-args-ref parsed 'review-ref) "HEAD")
           :staged  (pi-args-ref parsed 'staged)
