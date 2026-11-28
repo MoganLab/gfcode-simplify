@@ -39,23 +39,22 @@
 
 ;; 1. modified / added / renamed / copied 的状态与行范围（R/C 取新路径）
 (let* ((box (vector '()))
-       (runner
-         (make-runner (list (list "git diff --name-status HEAD"
-                              "M\tsrc/foo.ts\nA\tsrc/bar.ts\nR100\tsrc/old.ts\tsrc/new.ts\nC100\tsrc/a.ts\tsrc/b.ts\n"
-                              #f
+       (runner (make-runner (list (list "git diff --name-status HEAD"
+                                    "M\tsrc/foo.ts\nA\tsrc/bar.ts\nR100\tsrc/old.ts\tsrc/new.ts\nC100\tsrc/a.ts\tsrc/b.ts\n"
+                                    #f
+                                  ) ;list
+                              (list "git diff --unified=0 --no-ext-diff HEAD -- src/foo.ts"
+                                "@@ -1 +2,2 @@\n@@ -10 +20 @@\n"
+                                #f
+                              ) ;list
+                              (list "git diff --unified=0 --no-ext-diff HEAD -- src/new.ts"
+                                "@@ -1 +5,2 @@\n"
+                                #f
+                              ) ;list
+                              (list "git diff --unified=0 --no-ext-diff HEAD -- src/b.ts" "" #f)
                             ) ;list
-                        (list "git diff --unified=0 --no-ext-diff HEAD -- src/foo.ts"
-                          "@@ -1 +2,2 @@\n@@ -10 +20 @@\n"
-                          #f
-                        ) ;list
-                        (list "git diff --unified=0 --no-ext-diff HEAD -- src/new.ts"
-                          "@@ -1 +5,2 @@\n"
-                          #f
-                        ) ;list
-                        (list "git diff --unified=0 --no-ext-diff HEAD -- src/b.ts" "" #f)
-                      ) ;list
-           box
-         ) ;make-runner
+                 box
+               ) ;make-runner
        ) ;runner
        (res (pi-collect-simplify-files :runner runner))
        (files (cdr (assoc 'files res)))
@@ -130,7 +129,10 @@
 ;; 4. 显式文件列表：状态视为 modified，逐文件按 ref 抓取行范围
 (let* ((box (vector '()))
        (runner (make-runner (list (list "git diff --unified=0 --no-ext-diff HEAD -- a.ts" "@@ -1 +8 @@\n" #f)
-                              (list "git diff --unified=0 --no-ext-diff HEAD -- b.ts" "@@ -99,21 +100,21 @@\n" #f)
+                              (list "git diff --unified=0 --no-ext-diff HEAD -- b.ts"
+                                "@@ -99,21 +100,21 @@\n"
+                                #f
+                              ) ;list
                             ) ;list
                  box
                ) ;make-runner
@@ -149,8 +151,7 @@
 ;; 4b. 显式文件 diff 成功但为空：deletions only（ranges '()），
 ;; 与 TS 一致，不给整文件范围
 (let* ((box (vector '()))
-       (runner (make-runner (list (list "git diff --unified=0 --no-ext-diff HEAD -- a.ts" "" #f)
-                            ) ;list
+       (runner (make-runner (list (list "git diff --unified=0 --no-ext-diff HEAD -- a.ts" "" #f))
                  box
                ) ;make-runner
        ) ;runner
@@ -197,10 +198,7 @@
 ) ;let*
 
 ;; 7. 过滤 D 状态与空行
-(let* ((runner (make-runner (list (list "git diff --name-status HEAD"
-                                  "M\tsrc/keep.ts\n\n\nD\tsrc/gone.ts\n"
-                                  #f
-                                ) ;list
+(let* ((runner (make-runner (list (list "git diff --name-status HEAD" "M\tsrc/keep.ts\n\n\nD\tsrc/gone.ts\n" #f)
                               (list "git diff --unified=0 --no-ext-diff HEAD -- src/keep.ts" "" #f)
                             ) ;list
                  (vector '())
@@ -226,7 +224,10 @@
        (res (pi-collect-simplify-files :runner runner))
        (file (car (cdr (assoc 'files res))))
       ) ;
-  (check (field 'ranges file) => '(((start . 100) (end . 102)) ((start . 105) (end . 106))))
+  (check (field 'ranges file)
+    =>
+    '(((start . 100) (end . 102)) ((start . 105) (end . 106)))
+  ) ;check
 ) ;let*
 
 (check-report)

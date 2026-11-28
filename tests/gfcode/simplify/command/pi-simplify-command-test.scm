@@ -23,7 +23,8 @@
 ;; 无变更文件时返回 no-files（文案同 TS）；否则返回会话请求：
 ;; prompt 为 apply 提示词、config 原样（保留全部工具）、结算透传。
 
-(import (liii check) (liii string)
+(import (liii check)
+  (liii string)
   (liii pi code core extension-result)
   (gfcode simplify command)
 ) ;import
@@ -31,9 +32,7 @@
 (check-set-mode! 'report-failed)
 
 (define (fake-collect paths files)
-  (lambda opts
-    (list (cons 'paths paths) (cons 'files files) (cons 'message #f))
-  ) ;lambda
+  (lambda opts (list (cons 'paths paths) (cons 'files files) (cons 'message #f)))
 ) ;define
 
 (define sample-files
@@ -48,10 +47,12 @@
 ;; 1. 有变更文件 → 会话请求：prompt 含文件与 apply 语义，config 原样
 (let* ((cfg '((tools "read" "edit" "bash")))
        (ctx (list (cons 'config cfg)))
-       (result (pi-simplify-command "" ctx (fake-collect '("src/foo.ts") sample-files)))
+       (result (pi-simplify-command "" ctx (fake-collect '("src/foo.ts") sample-files))
+       ) ;result
       ) ;
   (check-true (review-session-request? result))
-  (check-true (string-contains? (review-session-request-prompt result) "src/foo.ts"))
+  (check-true (string-contains? (review-session-request-prompt result) "src/foo.ts")
+  ) ;check-true
   (check-true (string-contains? (review-session-request-prompt result)
                 "apply simplification improvements"
               ) ;string-contains?
@@ -75,7 +76,8 @@
 
 ;; 3. 参数透传给收集函数（--staged / --ref= / 显式文件）
 (let* ((seen (vector #f))
-       (collect (lambda opts (vector-set! seen 0 opts)
+       (collect (lambda opts
+                  (vector-set! seen 0 opts)
                   (list (cons 'paths '()) (cons 'files '()) (cons 'message #f))
                 ) ;lambda
        ) ;collect

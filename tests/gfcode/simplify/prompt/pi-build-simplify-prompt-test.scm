@@ -58,16 +58,20 @@
   (check-true (string-contains? p "CLAUDE.md or AGENTS.md"))
   (check-true (string-contains? p "Do not over-simplify"))
   ;; Scope 措辞（TS 逐字）
+  (check-true (string-contains? p "Only review and modify the changed lines listed below.")
+  ) ;check-true
+  (check-true (string-contains? p "You may read surrounding code for context, but must not")
+  ) ;check-true
+  (check-true (string-contains? p "For added files, the entire file is considered changed.")
+  ) ;check-true
+  (check-true (string-contains? p "- src/foo.ts (modified; changed lines: 2-3)"))
+  (check-true (string-contains? p "- src/bar.ts (added; entire file is in scope)")
+  ) ;check-true
+  ;; Process 5 步
   (check-true (string-contains? p
-                "Only review and modify the changed lines listed below."
+                "1. Read each file listed above and inspect its changed lines"
               ) ;string-contains?
   ) ;check-true
-  (check-true (string-contains? p "You may read surrounding code for context, but must not"))
-  (check-true (string-contains? p "For added files, the entire file is considered changed."))
-  (check-true (string-contains? p "- src/foo.ts (modified; changed lines: 2-3)"))
-  (check-true (string-contains? p "- src/bar.ts (added; entire file is in scope)"))
-  ;; Process 5 步
-  (check-true (string-contains? p "1. Read each file listed above and inspect its changed lines"))
   (check-true (string-contains? p "3. Apply changes one file at a time"))
   (check-true (string-contains? p "4. After all changes, run existing tests"))
   (check-true (string-contains? p "5. Summarize what you changed and why"))
@@ -85,10 +89,12 @@
 
 ;; 行范围格式：多区间逗号分隔，单行不带 -end
 (let* ((files
-         (list (file "src/Foo.java" "modified"
-                 '(((start . 100) (end . 120)) ((start . 150) (end . 150)))
-                 #t
-               ) ;file
+         (list
+           (file "src/Foo.java"
+             "modified"
+             '(((start . 100) (end . 120)) ((start . 150) (end . 150)))
+             #t
+           ) ;file
          ) ;list
        ) ;files
        (p (pi-build-simplify-prompt files))
@@ -108,7 +114,8 @@
 (let* ((files (list (file "src/foo.ts" "modified" '() #t)))
        (p (pi-build-simplify-prompt files))
       ) ;
-  (check-true (string-contains? p "deletions only — no current lines to simplify"))
+  (check-true (string-contains? p "deletions only — no current lines to simplify")
+  ) ;check-true
 ) ;let*
 
 ;; 单文件与空列表都能生成合法提示词

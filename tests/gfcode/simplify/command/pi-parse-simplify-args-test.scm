@@ -27,16 +27,28 @@
 
 ;; 空串 / 纯空白 → 默认值
 (check (pi-parse-simplify-args "") => '((files) (ref . "HEAD") (staged . #f)))
-(check (pi-parse-simplify-args "   ") => '((files) (ref . "HEAD") (staged . #f)))
+(check (pi-parse-simplify-args "   ")
+  =>
+  '((files) (ref . "HEAD") (staged . #f))
+) ;check
 
 ;; --staged
-(check (pi-parse-simplify-args "--staged") => '((files) (ref . "HEAD") (staged . #t)))
+(check (pi-parse-simplify-args "--staged")
+  =>
+  '((files) (ref . "HEAD") (staged . #t))
+) ;check
 
 ;; --ref=<value>
-(check (pi-parse-simplify-args "--ref=main") => '((files) (ref . "main") (staged . #f)))
+(check (pi-parse-simplify-args "--ref=main")
+  =>
+  '((files) (ref . "main") (staged . #f))
+) ;check
 
 ;; 文件路径
-(check (field 'files (pi-parse-simplify-args "src/a.ts src/b.ts")) => '("src/a.ts" "src/b.ts"))
+(check (field 'files (pi-parse-simplify-args "src/a.ts src/b.ts"))
+  =>
+  '("src/a.ts" "src/b.ts")
+) ;check
 
 ;; 混合 flag 与文件
 (let ((r (pi-parse-simplify-args "--staged src/a.ts")))
