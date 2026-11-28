@@ -4,12 +4,18 @@
 ;; Licensed under the MIT License
 ;;
 
+;; 变更文件与行范围收集，语义对齐 pi-extensions/packages/pi-simplify
+;; 的 git-diff.ts：
+;; - 显式文件全部标 modified，逐文件 diff；成功但空 → ranges '()
+;;   （deletions only）；失败 → ranges #f（unavailable）
+;; - 无显式文件：git diff --name-status <--cached|ref>，空/失败则
+;;   fallback HEAD~1（行范围 diff 同样用 HEAD~1、忽略 staged）
+;; - 不读文件内容、不做文件数截断（长文件由 agent 用 read 工具按需分页读）
 (define-library (gfcode simplify ranges)
   (import (scheme base)
     (scheme char)
     (liii string)
     (liii list)
-    (liii path)
     (liii pi code core tools read)
     (liii pi code core tools bash)
     (liii pi code utils git)
@@ -123,15 +129,6 @@
       ) ;string-append
     ) ;define
 
-    (define (%read-content file-path)
-      (catch #t
-        (lambda ()
-          (if (path-exists? (path file-path)) (path-read-text (path file-path)) "")
-        ) ;lambda
-        (lambda _ "")
-      ) ;catch
-    ) ;define
-
     (define (%run-ranges runner command timeout)
       (catch #t
         (lambda ()
@@ -143,79 +140,64 @@
       ) ;catch
     ) ;define
 
-    ;; 整文件纳入范围：added 文件，或显式指定且相对 ref 无任何差异
-    ;; 的文件（diff 为空 ≠ 只删了行，而是根本没变更，应审查全文）。
-    (define (%whole-file-record file-path status)
+    ;; added 文件不跑行范围 diff：整文件在范围内（ranges #f + available? #t）
+    (define (%added-record file-path)
       (list (cons 'path file-path)
-        (cons 'status status)
+        (cons 'status "added")
         (cons 'ranges #f)
         (cons 'ranges-available? #t)
-        (cons 'content (%read-content file-path))
       ) ;list
     ) ;define
 
-    (define (%range-record entry ref staged? explicit? runner timeout)
-      (let* ((file-path (cdr (assoc 'path entry)))
-             (status (cdr (assoc 'status entry)))
-             (added? (string=? status "added"))
-            ) ;
-        (if added?
-          (list (cons 'path file-path)
-            (cons 'status status)
-            (cons 'ranges #f)
-            (cons 'ranges-available? #t)
-            (cons 'content (%read-content file-path))
-          ) ;list
+    (define (%range-record entry ref staged? runner timeout)
+      (let* ((file-path (cdr (assoc 'path entry))) (status (cdr (assoc 'status entry))))
+        (if (string=? status "added")
+          (%added-record file-path)
           (let* ((pair (%run-ranges runner (pi-diff-ranges-command ref staged? file-path) timeout)
                  ) ;pair
                  (ok? (not (cdr pair)))
-                 (ranges (and ok? (pi-parse-changed-ranges (car pair))))
                 ) ;
-            (if (and explicit? ok? (null? ranges))
-              (%whole-file-record file-path status)
-              (list (cons 'path file-path)
-                (cons 'status status)
-                (cons 'ranges ranges)
-                (cons 'ranges-available? ok?)
-                (cons 'content (%read-content file-path))
-              ) ;list
+            (list (cons 'path file-path)
+              (cons 'status status)
+              (cons 'ranges (and ok? (pi-parse-changed-ranges (car pair))))
+              (cons 'ranges-available? ok?)
+            ) ;list
+          ) ;let*
+        ) ;if
+      ) ;let*
+    ) ;define
+
+    ;; 无显式文件时的收集：主 diff 成功且非空即用，否则 fallback HEAD~1。
+    ;; 返回 (entries . source)，source 为 "diff" / "fallback" / #f。
+    (define (%collect-diff-entries run ref staged timeout)
+      (let* ((primary (%run-ranges run (pi-changed-files-command ref staged) timeout))
+             (entries (and (not (cdr primary)) (pi-parse-changed-files (car primary))))
+            ) ;
+        (if (and entries (pair? entries))
+          (cons entries "diff")
+          (let* ((fb (%run-ranges run "git diff --name-status HEAD~1" timeout))
+                 (fb-entries (and (not (cdr fb)) (pi-parse-changed-files (car fb))))
+                ) ;
+            (if (and fb-entries (pair? fb-entries))
+              (cons fb-entries "fallback")
+              (cons '() #f)
             ) ;if
           ) ;let*
         ) ;if
       ) ;let*
     ) ;define
 
+    (define (%explicit-entries files)
+      (map (lambda (p) (list (cons 'path p) (cons 'status "modified"))) files)
+    ) ;define
+
     (define (pi-collect-simplify-files . opts)
       (let* ((ref (pi-keyword-value :ref opts "HEAD"))
              (staged (pi-keyword-value :staged opts #f))
              (files (pi-keyword-value :files opts #f))
-             (runner (pi-keyword-value :runner opts #f))
              (timeout (pi-keyword-value :timeout opts 600))
-             (max-files (pi-keyword-value :max-files opts PI_DEFAULT_MAX_CHANGED_FILES))
-             (collected (if runner
-                          (pi-collect-changed-files
-                            :ref       ref
-                            :staged    staged
-                            :files     files
-                            :runner    runner
-                            :timeout   timeout
-                            :max-files max-files
-                          ) ;pi-collect-changed-files
-                          (pi-collect-changed-files
-                            :ref       ref
-                            :staged    staged
-                            :files     files
-                            :timeout   timeout
-                            :max-files max-files
-                          ) ;pi-collect-changed-files
-                        ) ;if
-             ) ;collected
-             (entries (cdr (assoc 'entries collected)))
-             (source (cdr (assoc 'source collected)))
-             (range-ref (if (equal? source "fallback") "HEAD~1" ref))
-             (range-staged? (and staged (not (equal? source "fallback"))))
              (run
-               (or runner
+               (or (pi-keyword-value :runner opts #f)
                  (lambda (command timeout)
                    (pi-execute-bash (list (cons "command" command) (cons "timeout" timeout))
                      :timeout timeout
@@ -223,24 +205,30 @@
                  ) ;lambda
                ) ;or
              ) ;run
+             (explicit? (and (pair? files) (not (null? files))))
+             (collected (if explicit?
+                          (cons (%explicit-entries files) "explicit")
+                          (%collect-diff-entries run ref staged timeout)
+                        ) ;if
+             ) ;collected
+             (entries (car collected))
+             (source (cdr collected))
+             (fallback? (equal? source "fallback"))
+             (range-ref (if fallback? "HEAD~1" ref))
+             (range-staged? (and staged (not fallback?)))
             ) ;
-        (append collected
-          (list
-            (cons 'files
-              (map (lambda (entry)
-                     (%range-record entry
-                       range-ref
-                       range-staged?
-                       (equal? source "explicit")
-                       run
-                       timeout
-                     ) ;%range-record
-                   ) ;lambda
-                entries
-              ) ;map
-            ) ;cons
-          ) ;list
-        ) ;append
+        (list (cons 'entries entries)
+          (cons 'paths (map (lambda (e) (cdr (assoc 'path e))) entries))
+          (cons 'total (length entries))
+          (cons 'source source)
+          (cons 'truncated? #f)
+          (cons 'message #f)
+          (cons 'files
+            (map (lambda (entry) (%range-record entry range-ref range-staged? run timeout))
+              entries
+            ) ;map
+          ) ;cons
+        ) ;list
       ) ;let*
     ) ;define
 
