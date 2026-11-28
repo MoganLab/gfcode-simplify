@@ -1,20 +1,55 @@
 # gfcode-simplify
 
 Pi coding agent 的代码简化（simplify）**外部插件**（Goldfish Scheme 实现），
-从 [gfcode](https://github.com/MoganLab/gfcode) 内置插件迁出，独立开发维护。
+行为对齐 [pi-extensions/packages/pi-simplify](https://github.com/MattDevy/pi-extensions/tree/main/packages/pi-simplify)
+（TypeScript 参照实现）。
+
+simplify 即**应用修改**：收集最近变更的文件与行范围，交给带全部工具的
+agent 在变更行内做保持行为的简化（消除冗余、改善命名、降低复杂度），
+逐文件修改、跑测试验证、输出总结。无只读建议模式。
+
+与 TS 的唯一行为差异：CLI 默认采用 verbose 实时事件输出（gfcode CLI 约定）。
+
+## 用法
+
+### CLI
+
+```bash
+gf pi --simplify                          # 简化所有未提交变更
+gf pi --simplify --staged                 # 只看已暂存变更
+gf pi --simplify --ref main               # 与指定 ref 比较（默认 HEAD）
+gf pi --simplify src/foo.ts src/bar.ts    # 指定文件
+gf pi --simplify --mode json              # JSON 事件流
+gf pi --simplify --mode text              # 静默，只出最终总结
+```
+
+默认 verbose：实时展示 turn/思考/工具事件，结束后打印总结。
+无变更文件时提示 "No changed files found. Specify file paths or make some changes first."。
+`--simplify` 与 `--code-review` 互斥。
+
+### TUI
+
+```
+/simplify                                 # 简化所有未提交变更
+/simplify --staged                        # 只看已暂存变更
+/simplify --ref=main                      # 与指定 ref 比较（仅 = 形式）
+/simplify src/foo.ts src/bar.ts           # 指定文件
+```
+
+注入当前会话执行，agent 可读周边代码作上下文，但编辑严格限制在变更行
+范围内；新增文件整个在范围内。值得做但越界的简化会写进总结。
 
 ## 模块
 
 模块统一组织在 `(gfcode simplify ...)` 命名空间下：
 
-- `(gfcode simplify index)` — 扩展入口：注册 `--simplify` / `--apply` flags、
-  `/simplify` 命令、参数校验器与 simplify flow
-- `(gfcode simplify modes)` — simplify 运行流程
-- `(gfcode simplify ranges)` — 变更文件与 diff 范围收集
-- `(gfcode simplify scope)` — 审查范围行构建与格式化
-- `(gfcode simplify prompt)` — 审查/应用提示词构建
-- `(gfcode simplify parse)` — 建议 JSON 解析与记录类型
-- `(gfcode simplify format)` — 建议结果展示格式化
+- `(gfcode simplify index)` — 扩展入口：注册 `--simplify` flag、
+  `/simplify` 命令、参数校验器与 CLI flow
+- `(gfcode simplify command)` — TUI 命令入口：参数解析与 handler
+- `(gfcode simplify modes)` — CLI 执行流程（默认 verbose）
+- `(gfcode simplify ranges)` — 变更文件与 diff 行范围收集
+- `(gfcode simplify scope)` — scope 文件列表行构建与格式化
+- `(gfcode simplify prompt)` — 简化提示词构建（apply 语义，纯 scope 列表）
 
 ## 外部插件包契约
 
@@ -34,25 +69,14 @@ gf pi link ~/git/gfcode-simplify              # 用户级：~/.gf/gfcode/simplif
 gf pi link --local ~/git/gfcode-simplify      # 项目级：{cwd}/.gf/gfcode/simplify
 ```
 
-链接后 `gf pi` 启动即自动发现并注册 `--simplify` / `--apply` / `/simplify`。
+链接后 `gf pi` 启动即自动发现并注册 `--simplify` / `/simplify`。
 改源码即时生效，无需重新安装。目标已存在时命令报错，先手动移除旧链接。
 
-> 注：`gf pi link` 需要包含该命令的 gfcode 构建（开发模式下在 gfcode 仓内运行
-> `gf pi` 即用工作树源码）。旧版本可手动建链接：
+> 注：旧版本可手动建链接：
 >
 > ```cmd
 > cmd /c mklink /J "%USERPROFILE%\.gf\gfcode\simplify" "%USERPROFILE%\git\gfcode-simplify\gfcode\simplify"
 > ```
-
-## 目录结构
-
-```
-gfcode/simplify/          插件源码（多文件扩展包）
-tests/gfcode/simplify/    单元测试（与 gfcode 主仓插件测试布局一致）
-tests/fixtures/simplify/  测试 fixtures
-verify-registration.scm   注册闭环验证脚本
-plan.md                   外部插件化改造规划
-```
 
 ## 测试
 
@@ -61,13 +85,6 @@ plan.md                   外部插件化改造规划
 
 ```bash
 gf test tests/gfcode
-```
-
-注册闭环验证（在 gfcode 仓内，验证插件能被发现、加载并注册全部扩展项）：
-
-```bash
-cd ~/git/gfcode
-gf -I code ~/git/gfcode-simplify/verify-registration.scm
 ```
 
 ## 检查与格式化
