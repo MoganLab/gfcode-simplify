@@ -10,6 +10,7 @@
     (liii pi code core extensions)
     (liii pi code cli args query)
     (gfcode simplify modes)
+    (gfcode simplify command)
   ) ;import
   (export extension)
   (begin
@@ -19,38 +20,28 @@
       (register-flag! api
         (make-extension-flag-def "--simplify" "Simplify code" :key 'simplify)
       ) ;register-flag!
-      (register-flag! api
-        (make-extension-flag-def "--apply" "Apply suggestions" :key 'apply)
-      ) ;register-flag!
 
-      ;; 2. 注册 commands
-      (register-command! api
-        (make-extension-command-def "/simplify"
-          "Simplify code changes (/simplify)"
-          (lambda (args ctx) "simplify command executed")
-          :params '()
-        ) ;make-extension-command-def
-      ) ;register-command!
-      (register-command! api
-        (make-extension-command-def "simplify"
-          "Simplify code changes (simplify)"
-          (lambda (args ctx) "simplify command executed")
-          :params '()
-        ) ;make-extension-command-def
-      ) ;register-command!
+      ;; 2. 注册 commands（双名兼容宿主查找，帮助展示已去重）
+      (for-each (lambda (n)
+                  (register-command! api
+                    (make-extension-command-def n
+                      "Review recently changed code for clarity, consistency, and maintainability improvements"
+                      pi-simplify-command
+                      :params '()
+                    ) ;make-extension-command-def
+                  ) ;register-command!
+                ) ;lambda
+        '("/simplify" "simplify")
+      ) ;for-each
 
       ;; 3. 注册 validator
       (register-validator! api
         (lambda (parsed . extra)
           (let ((simplify (pi-args-ref parsed 'simplify))
-                (apply? (pi-args-ref parsed 'apply))
                 (code-review (pi-args-ref parsed 'code-review))
                ) ;
             (when (and simplify code-review)
               (error 'pi-arg-error "--code-review and --simplify cannot be used together")
-            ) ;when
-            (when (and apply? (not simplify))
-              (error 'pi-arg-error "--apply requires --simplify")
             ) ;when
           ) ;let
         ) ;lambda

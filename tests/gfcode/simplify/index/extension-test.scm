@@ -40,7 +40,8 @@
   (check (eq? (cdr (assq 'status res)) 'ok) => #t)
   (check (equal? (cdr (assq 'value res)) "simplify-loaded") => #t)
   (check (extension-flag-def? (find-extension-flag api "--simplify")) => #t)
-  (check (extension-flag-def? (find-extension-flag api "--apply")) => #t)
+  ;; --apply 已删除（TS 中 simplify 本身即应用修改）
+  (check (find-extension-flag api "--apply") => #f)
   (check (extension-command-def? (find-extension-command api "/simplify")) => #t)
   (check (extension-command-def? (find-extension-command api "simplify")) => #t)
   (check (extension-flow-def? (find-extension-flow api 'simplify)) => #t)
